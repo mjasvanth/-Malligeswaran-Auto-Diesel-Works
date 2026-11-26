@@ -16,7 +16,8 @@ function money(value) { return `₹ ${Number(value || 0).toFixed(2)}`; }
 function jobCardMarkup(jobCard) {
   if (!jobCard) return "";
   const items = (jobCard.items || []).map(item => `<li>${escapeHtml(item.description || "Service item")} — ${escapeHtml(item.quantity)} × ${money(item.rate)} = <b>${money(item.amount)}</b></li>`).join("");
-  return `<details class="customer-job-card"><summary>View saved job card ${escapeHtml(jobCard.jobCardNo || "")}</summary><p><b>Job card date:</b> ${escapeHtml(jobCard.jobCardDate || "-")} ${escapeHtml(jobCard.jobCardTime || "")}</p><ul>${items || "<li>No bill items added.</li>"}</ul><p><b>Subtotal:</b> ${money(jobCard.subtotal)}<br><b>GST:</b> ${money(jobCard.gstAmount)}<br><b>Grand Total:</b> ${money(jobCard.grandTotal)}</p></details>`;
+  const payment = jobCard.paymentUrl ? `<p><a href="${escapeHtml(jobCard.paymentUrl)}" target="_blank" rel="noopener">Pay ${money(jobCard.grandTotal)} securely</a></p><p><img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&amp;data=${encodeURIComponent(jobCard.paymentUrl)}" width="200" height="200" alt="Payment QR code"></p>` : "";
+  return `<details class="customer-job-card"><summary>View saved job card ${escapeHtml(jobCard.jobCardNo || "")}</summary><p><b>Job card date:</b> ${escapeHtml(jobCard.jobCardDate || "-")} ${escapeHtml(jobCard.jobCardTime || "")}</p><ul>${items || "<li>No bill items added.</li>"}</ul><p><b>Subtotal:</b> ${money(jobCard.subtotal)}<br><b>GST:</b> ${money(jobCard.gstAmount)}<br><b>Grand Total:</b> ${money(jobCard.grandTotal)}</p>${payment}</details>`;
 }
 
 function bookingMarkup(booking) {

@@ -54,3 +54,7 @@ When an admin changes a booking status (including through a job card), the backe
 - WhatsApp via Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`
 
 Use `backend/.env.example` as the exact variable template. If a provider is not configured, the booking status still updates normally and the website status page still shows the latest result.
+
+### Bill payment links and QR
+
+Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in the backend environment, plus Resend and Twilio credentials for delivery. When an admin saves a bill with status Ready or Delivered, the server calculates the total, creates a Razorpay INR payment link, and sends the link and a QR code by configured email and WhatsApp. The customer service-status page also shows the payment link and QR. Use Razorpay test keys while setting up, then switch to live keys after account activation.

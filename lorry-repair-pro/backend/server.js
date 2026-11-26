@@ -55,6 +55,10 @@ function clean(value, max = 500) {
     .slice(0, max);
 }
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
+}
+
 function cleanVehiclePhoto(value) {
   const photo = String(value ?? "");
   // Photos are resized in the browser; only allow a compact JPEG data URL.
@@ -106,6 +110,59 @@ function customerBookingView(id, booking) {
     customerNotification: booking.customerNotification || null,
     jobCard: booking.jobCard || null
   };
+}
+
+async function createPaymentLink(booking, jobCard) {
+  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return null;
+  const amount = Math.round(Number(jobCard.grandTotal || 0) * 100);
+  if (!amount) return null;
+  const credentials = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64");
+  const response = await fetch("https://api.razorpay.com/v1/payment_links", {
+    method: "POST",
+    headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      amount, currency: "INR", accept_partial: false,
+      description: `Service bill ${jobCard.jobCardNo || booking.bookingReference}`,
+      reference_id: String(booking.bookingReference || jobCard.jobCardNo || "service").slice(0, 40),
+      customer: { name: booking.name || "Customer", contact: String(booking.mobile || "").replace(/\D/g, ""), email: booking.email || undefined },
+      notify: { sms: false, email: false }
+    })
+  });
+  const output = await response.json();
+  if (!response.ok || !output.short_url) throw new Error(output.error?.description || "Payment link could not be created");
+  return output.short_url;
+}
+
+async function sendBillNotifications(booking, jobCard) {
+  const paymentUrl = jobCard.paymentUrl;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(paymentUrl)}`;
+  const amount = `INR ${Number(jobCard.grandTotal).toFixed(2)}`;
+  const message = `Hello ${booking.name || "Customer"}, your service is complete. Bill ${jobCard.jobCardNo}: ${amount}. Pay securely: ${paymentUrl}. QR code: ${qrUrl}. Reference: ${booking.bookingReference}.`;
+  const results = { email: "not configured", whatsapp: "not configured" };
+  if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL && booking.email) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL, to: [booking.email], subject: `Service bill ${jobCard.jobCardNo} - ${amount}`, text: message,
+          html: `<p>Hello ${escapeHtml(clean(booking.name, 100) || "Customer")},</p><p>Your service is complete. Bill <b>${escapeHtml(clean(jobCard.jobCardNo, 50))}</b> total: <b>${amount}</b>.</p><p><a href="${escapeHtml(paymentUrl)}">Pay securely</a></p><p>Scan to pay:</p><img src="${escapeHtml(qrUrl)}" width="240" height="240" alt="Payment QR code"><p>Booking reference: ${escapeHtml(clean(booking.bookingReference, 30))}</p>` })
+      });
+      if (!response.ok) throw new Error(await response.text());
+      results.email = "sent";
+    } catch (error) { results.email = "failed"; console.error("Bill email failed:", error.message); }
+  }
+  const whatsappTo = customerWhatsAppNumber(booking.mobile);
+  if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_WHATSAPP_FROM && whatsappTo) {
+    try {
+      const credentials = Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString("base64");
+      const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`, {
+        method: "POST", headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ From: process.env.TWILIO_WHATSAPP_FROM, To: `whatsapp:${whatsappTo}`, Body: message, MediaUrl: qrUrl })
+      });
+      if (!response.ok) throw new Error(await response.text());
+      results.whatsapp = "sent";
+    } catch (error) { results.whatsapp = "failed"; console.error("Bill WhatsApp failed:", error.message); }
+  }
+  return results;
 }
 
 function statusNotification(booking, status) {
@@ -538,7 +595,7 @@ app.put("/api/bookings/:id/job-card", requireAdmin, async (req, res) => {
       jobCardDate: previousJobCard.jobCardDate,
       jobCardTime: previousJobCard.jobCardTime
     } : jobCardMeta();
-    const jobCard = {
+    let jobCard = {
       ...meta,
       items,
       gstRate,
@@ -552,6 +609,26 @@ app.put("/api/bookings/:id/job-card", requireAdmin, async (req, res) => {
       savedAt: admin.firestore.FieldValue.serverTimestamp()
     };
 
+    let billNotificationDelivery = null;
+    if (["Ready", "Delivered"].includes(status) && grandTotal > 0 && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+      const sameBillAlreadyNotified = previousJobCard.notifiedGrandTotal === grandTotal && previousJobCard.paymentUrl;
+      if (sameBillAlreadyNotified) {
+        jobCard.paymentUrl = previousJobCard.paymentUrl;
+        jobCard.notifiedGrandTotal = previousJobCard.notifiedGrandTotal;
+        jobCard.billNotificationDelivery = previousJobCard.billNotificationDelivery || null;
+      } else {
+        try {
+          jobCard.paymentUrl = await createPaymentLink(bookingData, jobCard);
+          billNotificationDelivery = await sendBillNotifications(bookingData, jobCard);
+          jobCard.notifiedGrandTotal = grandTotal;
+          jobCard.billNotificationDelivery = billNotificationDelivery;
+        } catch (error) {
+          console.error("Bill payment setup failed:", error.message);
+          return res.status(502).json({ message: "Job card was not saved because the payment link could not be created. Please try again." });
+        }
+      }
+    }
+
     const { notification, results: notificationDelivery } = await sendStatusNotifications(bookingData, status);
     await ref.update({
       jobCard,
@@ -561,7 +638,7 @@ app.put("/api/bookings/:id/job-card", requireAdmin, async (req, res) => {
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
 
-    res.json({ ok: true, jobCard });
+    res.json({ ok: true, jobCard, billNotificationDelivery });
   } catch (error) {
     console.error("Job card save error:", error);
     res.status(500).json({ message: "Unable to save job card" });
