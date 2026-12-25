@@ -114,7 +114,8 @@ function customerBookingView(id, booking) {
 
 async function createPaymentLink(booking, jobCard) {
   if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return null;
-  const amount = Math.round(Number(jobCard.grandTotal || 0) * 100);
+  const amountDue = Math.max(0, Number(jobCard.grandTotal || 0) - Number(jobCard.paidAmount || 0));
+  const amount = Math.round(amountDue * 100);
   if (!amount) return null;
   const credentials = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64");
   const response = await fetch("https://api.razorpay.com/v1/payment_links", {
@@ -136,7 +137,7 @@ async function createPaymentLink(booking, jobCard) {
 async function sendBillNotifications(booking, jobCard) {
   const paymentUrl = jobCard.paymentUrl;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(paymentUrl)}`;
-  const amount = `INR ${Number(jobCard.grandTotal).toFixed(2)}`;
+  const amount = `INR ${Math.max(0, Number(jobCard.grandTotal) - Number(jobCard.paidAmount || 0)).toFixed(2)}`;
   const message = `Hello ${booking.name || "Customer"}, your service is complete. Bill ${jobCard.jobCardNo}: ${amount}. Pay securely: ${paymentUrl}. QR code: ${qrUrl}. Reference: ${booking.bookingReference}.`;
   const results = { email: "not configured", whatsapp: "not configured" };
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL && booking.email) {
@@ -452,6 +453,22 @@ app.delete("/api/bookings/all", requireAdmin, async (req, res) => {
   }
 });
 
+// Delete one booking - Admin only. This is intended for removing test records
+// without affecting real customer bookings.
+app.delete("/api/bookings/:id", requireAdmin, async (req, res) => {
+  try {
+    const bookingRef = db.collection("bookings").doc(req.params.id);
+    const booking = await bookingRef.get();
+    if (!booking.exists) return res.status(404).json({ message: "Booking not found." });
+    await bookingRef.delete();
+    console.log(`Deleted booking ${req.params.id}.`);
+    res.json({ ok: true, message: "Booking deleted successfully." });
+  } catch (error) {
+    console.error("Delete booking error:", error);
+    res.status(500).json({ message: "Unable to delete booking." });
+  }
+});
+
 // Get single booking
 app.get("/api/bookings/:id", requireAdmin, async (req, res) => {
   try {
@@ -610,17 +627,22 @@ app.put("/api/bookings/:id/job-card", requireAdmin, async (req, res) => {
     };
 
     let billNotificationDelivery = null;
-    if (["Ready", "Delivered"].includes(status) && grandTotal > 0 && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-      const sameBillAlreadyNotified = previousJobCard.notifiedGrandTotal === grandTotal && previousJobCard.paymentUrl;
+    const onlinePaymentRequested = ["UPI", "Online Payment"].includes(paymentMethod) && status !== "Paid" && status !== "Cancelled";
+    if ((onlinePaymentRequested || ["Ready", "Delivered"].includes(status)) && grandTotal > paidAmount && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+      const amountDue = Math.max(0, grandTotal - paidAmount);
+      const previousAmountDue = previousJobCard.notifiedAmountDue ?? previousJobCard.notifiedGrandTotal;
+      const sameBillAlreadyNotified = previousAmountDue === amountDue && previousJobCard.paymentUrl;
       if (sameBillAlreadyNotified) {
         jobCard.paymentUrl = previousJobCard.paymentUrl;
         jobCard.notifiedGrandTotal = previousJobCard.notifiedGrandTotal;
+        jobCard.notifiedAmountDue = previousAmountDue;
         jobCard.billNotificationDelivery = previousJobCard.billNotificationDelivery || null;
       } else {
         try {
           jobCard.paymentUrl = await createPaymentLink(bookingData, jobCard);
           billNotificationDelivery = await sendBillNotifications(bookingData, jobCard);
           jobCard.notifiedGrandTotal = grandTotal;
+          jobCard.notifiedAmountDue = amountDue;
           jobCard.billNotificationDelivery = billNotificationDelivery;
         } catch (error) {
           console.error("Bill payment setup failed:", error.message);

@@ -32,6 +32,12 @@ if (logoVideo) {
 }
 
 const selectedService = new URLSearchParams(location.search).get("service");
+const serviceTypeSelect = form?.elements.serviceType;
+if (serviceTypeSelect && !Array.from(serviceTypeSelect.options).some(option => option.value === "Engine Diagnostics")) {
+  const diagnosticsOption = new Option("Engine Diagnostics", "Engine Diagnostics");
+  const generalOption = Array.from(serviceTypeSelect.options).find(option => option.value === "General Service");
+  serviceTypeSelect.insertBefore(diagnosticsOption, generalOption?.nextSibling || null);
+}
 if (selectedService && form?.elements.serviceType) {
   form.elements.serviceType.value = selectedService;
 }

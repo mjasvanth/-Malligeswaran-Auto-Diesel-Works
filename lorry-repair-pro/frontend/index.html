@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1.0" />
     <title>Malligeswaran Auto Diesel Works</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#101827" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script defer src="navigation.js"></script>
   </head>
   <body>
@@ -21,9 +25,11 @@
           <a class="active" href="index.html">Home</a
           ><a href="services.html">Services</a
           ><a href="booking.html">Book Service</a
+          ><a href="roadside-assistance.html">Roadside Assistance</a
           ><a href="service-status.html">Service Status</a
           ><a href="collaboration.html">Shop Collaboration</a
           ><a href="about.html">About</a
+          ><a href="contact.html">Contact</a
           ><a href="auth.html" class="admin-link">Login</a
           ><a href="admin.html" class="admin-link">Admin</a>
         </nav>
@@ -122,6 +128,10 @@
                 >Service Type<select name="serviceType" required>
                   <option value="">Select</option>
                   <option>General Service</option>
+                  <option>Engine Diagnostics</option>
+                  <option>Scan Tool Diagnostics</option>
+                  <option>Sensor Testing</option>
+                  <option>Sensor Wiring</option>
                   <option>Engine Repair</option>
                   <option>Electrical</option>
                   <option>Brake & Suspension</option>
@@ -180,6 +190,43 @@
             <article class="service-card"><img class="mechanical-card-image" src="assets/gear.png" alt="Heavy vehicle gearbox service" /><h3>Clutch & Gearbox</h3><p>Clutch wear checks, gear-shift issues and drivetrain diagnosis for smooth pulling power.</p></article>
             <article class="service-card"><img class="mechanical-card-image" src="assets/wheel.png" alt="Heavy vehicle steering and suspension service" /><h3>Steering & Suspension</h3><p>Leaf springs, bushes, steering play, wheel alignment and load-handling checks.</p></article>
             <article class="service-card"><img class="mechanical-card-image" src="assets/care.png" alt="Heavy vehicle preventive maintenance" /><h3>Preventive Maintenance</h3><p>Regular oil, filter and inspection schedules designed to reduce roadside breakdowns.</p></article>
+          </div>
+        </div>
+      </section>
+      <section class="section engine-diagnostics-section" id="engine-diagnostics">
+        <div class="container engine-diagnostics-grid">
+          <div class="engine-diagnostics-visual">
+            <img src="assets/ecu.png" alt="Heavy vehicle ECU scan and sensor diagnostics">
+            <img src="assets/engine.png" alt="Heavy vehicle engine diagnostics">
+          </div>
+          <div>
+            <span class="eyebrow">ENGINE DIAGNOSTICS</span>
+            <h2>Scan the fault. Test the sensor. Fix the root cause.</h2>
+            <p>Our workshop uses diagnostic scan tools and practical mechanical testing to identify engine and ECU faults before replacing parts.</p>
+            <div class="diagnostic-points">
+              <div><strong>01</strong><span><b>Scan tool diagnostics</b><small>Read ECU fault codes and live engine data.</small></span></div>
+              <div><strong>02</strong><span><b>Clear fault codes</b><small>Clear resolved codes after the repair and verify the system again.</small></span></div>
+              <div><strong>03</strong><span><b>Sensor testing</b><small>Check crank, cam, temperature, pressure, boost and other engine sensors.</small></span></div>
+              <div><strong>04</strong><span><b>Repair verification</b><small>Confirm performance, warning-light status and live readings before delivery.</small></span></div>
+            </div>
+            <a class="btn primary" href="booking.html?service=Engine%20Repair">Book engine diagnostics</a>
+          </div>
+        </div>
+      </section>
+      <section class="section workshop-gallery-section" id="workshop-gallery">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow">WORKSHOP GALLERY</span>
+            <h2>Specialist care for every major system</h2>
+            <p>Explore the systems our technicians inspect, repair and maintain every day.</p>
+          </div>
+          <div class="workshop-gallery">
+            <figure class="gallery-card"><img src="assets/engine.png" alt="Heavy vehicle engine repair"><figcaption><strong>Engine bay service</strong><span>Inspection, overhaul and fuel system support</span></figcaption></figure>
+            <figure class="gallery-card"><img src="assets/break.png" alt="Heavy vehicle air brake service"><figcaption><strong>Brake safety checks</strong><span>Air brake, compressor and chamber inspection</span></figcaption></figure>
+            <figure class="gallery-card"><img src="assets/ecu.png" alt="Heavy vehicle electrical diagnostics"><figcaption><strong>Electrical diagnostics</strong><span>ECU, wiring, battery and charging systems</span></figcaption></figure>
+            <figure class="gallery-card"><img src="assets/gear.png" alt="Heavy vehicle clutch and gearbox service"><figcaption><strong>Clutch and gearbox</strong><span>Drivetrain diagnosis for smooth pulling power</span></figcaption></figure>
+            <figure class="gallery-card"><img src="assets/wheel.png" alt="Heavy vehicle wheel and suspension service"><figcaption><strong>Wheel and suspension</strong><span>Steering, alignment and load handling checks</span></figcaption></figure>
+            <figure class="gallery-card"><img src="assets/care.png" alt="Heavy vehicle preventive maintenance"><figcaption><strong>Preventive maintenance</strong><span>Planned service to reduce roadside breakdowns</span></figcaption></figure>
           </div>
         </div>
       </section>

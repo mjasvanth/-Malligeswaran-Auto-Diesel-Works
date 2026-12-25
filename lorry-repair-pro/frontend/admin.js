@@ -47,7 +47,7 @@ function renderBookings(list) {
       <td>${escapeHtml(booking.serviceType)}</td>
       <td>${escapeHtml(booking.problem || "-")}</td>
       <td><span class="badge status-${statusClass(status)}">${escapeHtml(status)}</span></td>
-      <td class="booking-actions">${decisionButtons}${contactButtons}<button class="btn job-card-btn" onclick="openJobCard('${booking.id}')">Job Card</button></td>
+      <td class="booking-actions">${decisionButtons}${contactButtons}<button class="btn job-card-btn" onclick="openJobCard('${booking.id}')">Job Card</button><button class="btn delete-btn" onclick="deleteBooking('${booking.id}')">Delete</button></td>
     </tr>`;
   }).join("") || `<tr><td colspan="7">No matching bookings found.</td></tr>`;
 }
@@ -103,6 +103,24 @@ window.contactCustomer = (id, channel) => {
   }
   if (!booking.email) return alert("Customer email address is not available.");
   location.href = `mailto:${encodeURIComponent(booking.email)}?subject=${encodeURIComponent(`Service booking confirmed - ${booking.bookingReference}`)}&body=${encodeURIComponent(message)}`;
+};
+
+window.deleteBooking = async id => {
+  const booking = bookings.find(item => item.id === id);
+  if (!booking || !auth.currentUser) return;
+  if (!confirm(`Delete booking ${booking.bookingReference || id}? Use this for test records only.`)) return;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(`${APP_CONFIG.API_BASE_URL}/api/bookings/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Unable to delete booking");
+    await loadBookings(auth.currentUser);
+  } catch (error) {
+    alert(error.message);
+  }
 };
 
 onAuthStateChanged(auth, async user => {

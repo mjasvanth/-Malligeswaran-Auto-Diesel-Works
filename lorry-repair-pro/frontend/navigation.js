@@ -1,17 +1,20 @@
 // Pages that use this lightweight navigation script should follow the same
 // refresh rule as the rest of the website.
 (() => {
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
   const navigationEntry = performance.getEntriesByType("navigation")[0];
   const isPageReload = navigationEntry?.type === "reload"
     || performance.navigation?.type === performance.navigation.TYPE_RELOAD;
   const currentPage = location.pathname.split("/").pop();
 
-  if (isPageReload && currentPage && currentPage !== "index.html") {
-    location.replace("index.html");
-  }
+  // Public pages remain available when refreshed.
 })();
 
 globalThis.applyWorkshopInterface ??= function applyWorkshopInterface() {
+  // Keep public labels professional and text-only. Legacy emoji decoration is disabled.
+  return;
   const emojiLabels = {
     "Home": "🏠", "Services": "🛠️", "Book Service": "📅", "Shop Collaboration": "🤝",
     "About": "ℹ️", "Contact": "📞", "Login": "🔐", "Admin": "🧰", "Website": "🌐",

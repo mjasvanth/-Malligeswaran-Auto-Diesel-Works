@@ -6,6 +6,7 @@ const form = document.getElementById("statusForm");
 const message = document.getElementById("statusMessage");
 const result = document.getElementById("statusResult");
 const historyContainer = document.getElementById("bookingHistory");
+const loginRequired = document.getElementById("loginRequired");
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
@@ -62,9 +63,15 @@ form.addEventListener("submit", async event => {
 
 onAuthStateChanged(auth, user => {
   if (!user) {
-    location.replace("auth.html");
+    form.hidden = true;
+    historyContainer.hidden = true;
+    result.hidden = true;
+    loginRequired.hidden = false;
     return;
   }
+  form.hidden = false;
+  historyContainer.hidden = false;
+  loginRequired.hidden = true;
   loadBookingHistory(user).catch(error => {
     historyContainer.innerHTML = `<p class="error">${escapeHtml(error.message)}</p>`;
   });

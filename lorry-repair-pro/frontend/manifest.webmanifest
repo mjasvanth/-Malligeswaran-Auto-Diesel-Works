@@ -1,0 +1,13 @@
+{
+  "name": "Malligeswaran Auto Diesel Works",
+  "short_name": "Malligeswaran Auto Diesel",
+  "description": "Heavy-vehicle service booking, diagnostics and workshop support.",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#101827",
+  "icons": [
+    { "src": "assets/malligeswaran-logo.png.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
